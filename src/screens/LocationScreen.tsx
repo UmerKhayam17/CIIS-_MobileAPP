@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react"
-import { View, Text, TextInput, Pressable, ScrollView, StyleSheet, Linking, useWindowDimensions } from "react-native"
+import { View, Text, TextInput, Pressable, ScrollView, StyleSheet, Linking, useWindowDimensions, type ScrollViewInstance } from "react-native"
 import { Ionicons } from "@expo/vector-icons"
 import { colors, radius, shadow } from "../theme"
 import { fetchGpsHistory, fetchGpsLive, fetchGpsMe, hoursSinceLocalMidnight, type GpsOfficer } from "../lib/gps-api"
@@ -17,7 +17,7 @@ export default function LocationScreen({ route: navRoute }: { route?: { params?:
   const overview = canViewAllStaff()
   const me = getCachedUser()
   const { height: windowHeight } = useWindowDimensions()
-  const scrollRef = useRef<ScrollView>(null)
+  const scrollRef = useRef<ScrollViewInstance>(null)
   const [officers, setOfficers] = useState<GpsOfficer[]>([])
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [search, setSearch] = useState("")

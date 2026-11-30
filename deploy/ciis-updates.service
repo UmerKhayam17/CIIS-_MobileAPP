@@ -1,0 +1,15 @@
+[Unit]
+Description=CIIS Mobile auto-update server (Expo Updates protocol)
+After=network.target
+
+[Service]
+WorkingDirectory=/srv/ciis-mobile/updates-server/expo-updates-server
+Environment=NODE_ENV=production
+Environment=HOSTNAME=https://pakistancustomsapp.clickmasters.pk/updates
+Environment=PRIVATE_KEY_PATH=/root/ciis-keys/updates/private-key.pem
+ExecStart=/usr/bin/npx next start -H 127.0.0.1 -p 3100
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

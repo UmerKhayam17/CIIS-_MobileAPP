@@ -314,7 +314,7 @@ export default function CallsScreen() {
               title={rows.length ? "No matching calls" : "No calls for this day"}
               description="Uploaded Android call history and company phone-system calls show up here."
             />
-          ) : null
+          ) : undefined
         }
         renderItem={({ item }) => {
           const d = DIR_META[item.direction] ?? DIR_META.unknown

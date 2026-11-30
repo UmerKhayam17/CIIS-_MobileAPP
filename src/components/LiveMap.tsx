@@ -12,7 +12,7 @@ export type LiveMapProps = {
 
 /** Leaflet map in a WebView. The page loads once; later data is pushed in without a reload. */
 export default function LiveMap({ data, height, onSelect }: LiveMapProps) {
-  const ref = useRef<WebView>(null)
+  const ref = useRef<WebView<{}>>(null)
   const [ready, setReady] = useState(false)
   const onSelectRef = useRef(onSelect)
   useEffect(() => {

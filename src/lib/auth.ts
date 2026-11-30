@@ -102,6 +102,14 @@ export function shouldTrackLocation(user: AuthUser | null = userCache): boolean 
   return !DESK_ROLES.has(user.role.toUpperCase())
 }
 
+const ADMIN_ROLES = new Set(["ADMIN", "IT_SUPERADMIN", "IT_ADMIN", "LOCATION_ADMIN"])
+
+/** Admin-only screens (e.g. Calls). */
+export function isAdmin(user: AuthUser | null = userCache): boolean {
+  if (!user?.role) return false
+  return ADMIN_ROLES.has(user.role.toUpperCase())
+}
+
 export function canViewAllStaff(user: AuthUser | null = userCache): boolean {
   if (!user?.role) return false
   return STAFF_OVERVIEW_ROLES.has(user.role.toUpperCase())

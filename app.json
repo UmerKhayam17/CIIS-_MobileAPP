@@ -15,6 +15,8 @@
         "NSLocationAlwaysAndWhenInUseUsageDescription": "CIIS keeps sharing your duty location in the background so your route is recorded throughout your shift.",
         "UIBackgroundModes": [
           "location",
+          "fetch",
+          "location",
           "fetch"
         ]
       }
@@ -45,7 +47,9 @@
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_LOCATION"
+        "android.permission.FOREGROUND_SERVICE_LOCATION",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.POST_NOTIFICATIONS"
       ]
     },
     "web": {
@@ -56,7 +60,7 @@
         "expo-build-properties",
         {
           "android": {
-            "usesCleartextTraffic": true
+            "usesCleartextTraffic": false
           }
         }
       ],
@@ -78,11 +82,18 @@
           "resizeMode": "contain",
           "backgroundColor": "#0B1A33"
         }
-      ]
+      ],
+      "expo-status-bar"
     ],
-    "extra": {
-      "eas": {
-        "projectId": "0eac219b-2435-436a-b378-7b450e25067b"
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://pakistancustomsapp.clickmasters.pk/updates/api/manifest",
+      "codeSigningCertificate": "./code-signing/certificate.pem",
+      "codeSigningMetadata": {
+        "keyid": "main",
+        "alg": "rsa-v1_5-sha256"
       }
     }
   }

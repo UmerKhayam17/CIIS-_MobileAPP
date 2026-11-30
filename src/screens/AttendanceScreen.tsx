@@ -146,7 +146,7 @@ export default function AttendanceScreen() {
         ListEmptyComponent={
           !loading && !error ? (
             <EmptyState icon="document-text-outline" title="No attendance" description={overview ? "No check-ins for this date." : "You have no check-in recorded for this date."} />
-          ) : null
+          ) : undefined
         }
         renderItem={({ item }) => {
           const st = statusStyle(item.status)

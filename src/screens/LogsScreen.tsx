@@ -176,7 +176,7 @@ export default function LogsScreen() {
             <Pressable style={s.moreBtn} onPress={() => setPage((p) => p + 1)}>
               <Text style={{ fontWeight: "700", color: colors.text }}>Load more ({rows.length} of {count})</Text>
             </Pressable>
-          ) : null
+          ) : undefined
         }
       />
     </View>

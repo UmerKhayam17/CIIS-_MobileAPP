@@ -29,8 +29,11 @@ yarn-error.*
 # macOS
 .DS_Store
 *.pem
+# public update-signing certificate (the private key lives outside the repo)
+!code-signing/certificate.pem
 
-# local env files
+# env files (.env is still uploaded to EAS Build — see .easignore)
+.env
 .env*.local
 
 # typescript
@@ -39,4 +42,3 @@ yarn-error.*
 # generated native folders
 /ios
 /android
-package-lock.json

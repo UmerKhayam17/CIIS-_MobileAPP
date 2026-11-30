@@ -1,4 +1,4 @@
-import { requireNativeModule } from "expo-modules-core"
+import { requireNativeModule } from "expo"
 
 export type RecordingFile = {
   /** Stable per-file id (the document's display name) used to de-duplicate uploads. */

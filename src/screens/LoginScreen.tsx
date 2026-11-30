@@ -14,6 +14,7 @@ import {
 import { Ionicons } from "@expo/vector-icons"
 import { colors, radius, shadow, brand } from "../theme"
 import { login } from "../lib/auth-api"
+import { API_BASE_URL, isNetworkError } from "../lib/api"
 import { setAuthenticatedWithToken, getRememberedUsername, shouldTrackLocation } from "../lib/auth"
 import { saveMobileSession, reportMobileEvent, transitionMobileSession, sendHeartbeat } from "../lib/mobile"
 import { startTracking } from "../lib/location"
@@ -43,7 +44,11 @@ export default function LoginScreen({ onAuthed }: { onAuthed: () => void }) {
       if (shouldTrackLocation(user)) void startTracking()
       onAuthed()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Invalid username or password.")
+      if (isNetworkError(err) || /cancel/i.test(err instanceof Error ? err.message : "")) {
+        setError(`Can't reach the server at ${API_BASE_URL}. Check that this phone is on the same network and the backend is running.`)
+      } else {
+        setError(err instanceof Error ? err.message : "Invalid username or password.")
+      }
     } finally {
       setLoading(false)
     }

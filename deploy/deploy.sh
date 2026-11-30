@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Pull the latest app code and publish it.
+#   deploy.sh         publish an auto-update (JS/screens/text changes)
+#   deploy.sh --apk   also build, sign and publish a new APK (native changes)
+set -euo pipefail
+source /etc/ciis-mobile.env
+export ANDROID_HOME ANDROID_SDK_ROOT="$ANDROID_HOME" EXPO_PUBLIC_API_BASE_URL NODE_ENV=production
+
+BUILD_APK=0
+[ "${1:-}" = "--apk" ] && BUILD_APK=1
+
+cd "$APP_DIR"
+echo "== git pull ($BRANCH) =="
+git checkout -q "$BRANCH"
+git pull --ff-only origin "$BRANCH"
+git log -1 --format='%h %s'
+
+echo "== install =="
+npm ci --no-audit --no-fund --loglevel=error
+
+# runtimeVersion uses the "appVersion" policy, so it equals expo.version.
+RUNTIME=$(node -p "const e=require('./app.json').expo; typeof e.runtimeVersion==='string' ? e.runtimeVersion : e.version")
+echo "runtime version: $RUNTIME"
+
+if [ "$BUILD_APK" = 1 ]; then
+  echo "== build APK =="
+  npx expo prebuild -p android --clean --no-install
+  (cd android && ./gradlew assembleRelease --no-daemon -q)
+  BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+  "$BT/apksigner" sign \
+    --ks "$KEYSTORE" --ks-key-alias "$KEYSTORE_ALIAS" \
+    --ks-pass "file:$KEYSTORE_PASSWORD_FILE" --key-pass "file:$KEYSTORE_PASSWORD_FILE" \
+    --out /tmp/ciis-staff.apk android/app/build/outputs/apk/release/app-release.apk
+  "$BT/apksigner" verify /tmp/ciis-staff.apk
+  install -m 644 /tmp/ciis-staff.apk "$DOWNLOADS_DIR/ciis-staff.apk"
+  rm -f /tmp/ciis-staff.apk
+  echo "APK: $PUBLIC_URL/downloads/ciis-staff.apk"
+fi
+
+echo "== publish update =="
+rm -rf dist
+npx expo export -p android --output-dir dist
+DEST="$UPDATES_SERVER_DIR/updates/$RUNTIME/$(date +%s)"
+mkdir -p "$DEST"
+cp -r dist/. "$DEST/"
+npx expo config --json --type public > "$DEST/expoConfig.json"
+echo "published: $DEST"
+
+echo "== check =="
+curl -s -o /dev/null -w "manifest: %{http_code}\n" \
+  -H "expo-runtime-version: $RUNTIME" -H "expo-platform: android" -H "expo-protocol-version: 1" \
+  "$PUBLIC_URL/updates/api/manifest"

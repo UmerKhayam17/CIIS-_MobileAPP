@@ -7,7 +7,7 @@ import { createBottomTabNavigator } from "@react-navigation/bottom-tabs"
 import { Ionicons } from "@expo/vector-icons"
 import { brand, colors } from "./src/theme"
 import { HeaderBrand } from "./src/ui"
-import { isAuthenticated, loadStoredUser, canViewAllStaff, shouldTrackLocation, getCachedUser } from "./src/lib/auth"
+import { isAuthenticated, loadStoredUser, canViewAllStaff, isAdmin, shouldTrackLocation, getCachedUser } from "./src/lib/auth"
 import { flushOfflineQueue, sendHeartbeat, sendMobileEvent, transitionMobileSession } from "./src/lib/mobile"
 import { syncPermittedCallLogs } from "./src/lib/call-sync"
 import { syncAppUsage } from "./src/lib/app-usage-sync"
@@ -80,6 +80,7 @@ const TAB_LABELS: Record<string, string> = {
 
 function Tabs({ onSignOut }: { onSignOut: () => void }) {
   const overview = canViewAllStaff(getCachedUser())
+  const admin = isAdmin(getCachedUser())
   const insets = useSafeAreaInsets()
   return (
     <Tab.Navigator
@@ -125,7 +126,7 @@ function Tabs({ onSignOut }: { onSignOut: () => void }) {
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Location" component={LocationScreen} />
       <Tab.Screen name="Attendance" component={AttendanceScreen} />
-      <Tab.Screen name="Calls" component={CallsScreen} />
+      {admin ? <Tab.Screen name="Calls" component={CallsScreen} /> : null}
       {overview ? <Tab.Screen name="Logs" component={LogsScreen} /> : null}
       <Tab.Screen name="Settings">{() => <SettingsScreen onSignOut={onSignOut} />}</Tab.Screen>
     </Tab.Navigator>

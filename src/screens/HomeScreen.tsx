@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { View, Text, ScrollView, Pressable, Image, RefreshControl, StyleSheet } from "react-native"
 import { Ionicons } from "@expo/vector-icons"
 import { colors, radius, shadow, brand } from "../theme"
-import { getCachedUser, canViewAllStaff, displayName, shouldTrackLocation, type AuthUser } from "../lib/auth"
+import { getCachedUser, canViewAllStaff, displayName, isAdmin, shouldTrackLocation, type AuthUser } from "../lib/auth"
 import { fetchGpsHistory, fetchGpsLive, fetchGpsMe, hoursSinceLocalMidnight, type GpsOfficer } from "../lib/gps-api"
 import { fetchAttendance, type AttendanceRecord } from "../lib/attendance-api"
 import { fetchActivityLogs, fetchMobileSessions, type ActivityLogRecord } from "../lib/logs-api"
@@ -328,7 +328,9 @@ function OfficerDashboard({ user, navigation }: { user: AuthUser | null; navigat
         {[
           { to: "Location", title: "My location", desc: "Your GPS position and today's route", icon: "location-outline" as const },
           { to: "Attendance", title: "My attendance", desc: "Your check-in and check-out", icon: "calendar-outline" as const },
-          { to: "Calls", title: "Call history", desc: "Calls uploaded from this phone or the company phone system", icon: "call-outline" as const },
+          ...(isAdmin(user)
+            ? [{ to: "Calls", title: "Call history", desc: "Calls uploaded from this phone or the company phone system", icon: "call-outline" as const }]
+            : []),
         ].map((l) => (
           <Pressable key={l.to} style={s.link} onPress={() => navigation.navigate(l.to)}>
             <View style={s.linkIcon}>
