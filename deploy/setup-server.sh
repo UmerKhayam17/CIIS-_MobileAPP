@@ -53,6 +53,24 @@ if ! grep -q 'snippets/ciis-mobile.conf' "$SITE"; then
   fi
   echo "nginx site updated (backup: $backup)"
 fi
+
+# Serve this app's web build at / instead of the old staff PWA (kept in /var/www/mobileApp).
+WEB_DIR="${WEB_DIR:-/var/www/ciis-web}"
+if grep -q 'root /var/www/mobileApp/dist;' "$SITE"; then
+  if [ -f "$WEB_DIR/index.html" ]; then
+    backup="/root/mobileApp.nginx.bak.$(date +%s)"
+    cp "$SITE" "$backup"
+    sed -i "s#root /var/www/mobileApp/dist;#root $WEB_DIR;#" "$SITE"
+    if ! nginx -t 2>/dev/null; then
+      cp "$backup" "$SITE"
+      echo "nginx config test failed - restored $backup" >&2
+      exit 1
+    fi
+    echo "site root switched to $WEB_DIR (backup: $backup)"
+  else
+    echo "web build not found in $WEB_DIR yet - run deploy.sh first, then re-run this script"
+  fi
+fi
 nginx -t && systemctl reload nginx
 
 echo "== done =="

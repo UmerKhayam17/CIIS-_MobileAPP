@@ -38,6 +38,16 @@ if [ "$BUILD_APK" = 1 ]; then
   echo "APK: $PUBLIC_URL/downloads/ciis-staff.apk"
 fi
 
+echo "== publish website =="
+WEB_DIR="${WEB_DIR:-/var/www/ciis-web}"
+rm -rf dist-web
+npx expo export -p web --output-dir dist-web
+# Swap in the new build in one step so visitors never see a half-copied site.
+rm -rf "$WEB_DIR.new" && cp -r dist-web "$WEB_DIR.new"
+rm -rf "$WEB_DIR.old" && { [ -d "$WEB_DIR" ] && mv "$WEB_DIR" "$WEB_DIR.old" || true; }
+mv "$WEB_DIR.new" "$WEB_DIR"
+echo "website: $WEB_DIR"
+
 echo "== publish update =="
 rm -rf dist
 npx expo export -p android --output-dir dist

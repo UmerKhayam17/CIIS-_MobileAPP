@@ -19,6 +19,9 @@ import { setAuthenticatedWithToken, getRememberedUsername, shouldTrackLocation }
 import { saveMobileSession, reportMobileEvent, transitionMobileSession, sendHeartbeat } from "../lib/mobile"
 import { startTracking } from "../lib/location"
 
+/** Served by nginx next to the web build (see deploy/). */
+const ANDROID_APK_URL = "/downloads/ciis-staff.apk"
+
 export default function LoginScreen({ onAuthed }: { onAuthed: () => void }) {
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
@@ -45,7 +48,7 @@ export default function LoginScreen({ onAuthed }: { onAuthed: () => void }) {
       onAuthed()
     } catch (err) {
       if (isNetworkError(err) || /cancel/i.test(err instanceof Error ? err.message : "")) {
-        setError(`Can't reach the server at ${API_BASE_URL}. Check that this phone is on the same network and the backend is running.`)
+        setError(`Can't reach the server at ${API_BASE_URL}. Check your internet connection and try again.`)
       } else {
         setError(err instanceof Error ? err.message : "Invalid username or password.")
       }
@@ -131,6 +134,23 @@ export default function LoginScreen({ onAuthed }: { onAuthed: () => void }) {
             <Text style={s.hint}>Contact HR or IT if you need access.</Text>
           </View>
         </View>
+        {Platform.OS === "web" ? (
+          <Pressable
+            style={s.download}
+            onPress={() => {
+              window.location.href = ANDROID_APK_URL
+            }}
+          >
+            <View style={s.downloadIcon}>
+              <Ionicons name="logo-android" size={22} color={colors.gold} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={s.downloadTitle}>Download CIIS for Android</Text>
+              <Text style={s.downloadDesc}>Install the app on staff phones. It updates itself automatically.</Text>
+            </View>
+            <Ionicons name="download-outline" size={20} color={colors.goldLight} />
+          </Pressable>
+        ) : null}
         <Text style={s.footer}>© {brand.org} · {brand.fullName}
           {"\n"}Authorized personnel only
         </Text>
@@ -196,5 +216,26 @@ const s = StyleSheet.create({
   buttonText: { color: colors.navy, fontWeight: "700", fontSize: 16, letterSpacing: 0.3 },
   hintRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 14 },
   hint: { color: colors.muted, fontSize: 12 },
+  download: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginTop: 16,
+    padding: 14,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: "rgba(201,162,39,0.45)",
+    backgroundColor: "rgba(255,255,255,0.06)",
+  },
+  downloadIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(201,162,39,0.15)",
+  },
+  downloadTitle: { color: "#fff", fontWeight: "700", fontSize: 15 },
+  downloadDesc: { color: "rgba(255,255,255,0.7)", fontSize: 12, marginTop: 2 },
   footer: { textAlign: "center", color: "rgba(255,255,255,0.45)", fontSize: 11, marginTop: 20, lineHeight: 17 },
 })
