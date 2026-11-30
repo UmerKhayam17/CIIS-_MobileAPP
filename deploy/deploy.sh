@@ -27,10 +27,10 @@ if [ "$BUILD_APK" = 1 ]; then
   npx expo prebuild -p android --clean --no-install
   (cd android && ./gradlew assembleRelease --no-daemon -q)
   BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-  # Keystore and key share one password; apksigner reuses --ks-pass for the key.
-  "$BT/apksigner" sign \
+  # Keystore and key share one password (env source can be read twice, a file can't).
+  CIIS_KS_PASS=$(cat "$KEYSTORE_PASSWORD_FILE") "$BT/apksigner" sign \
     --ks "$KEYSTORE" --ks-key-alias "$KEYSTORE_ALIAS" \
-    --ks-pass "file:$KEYSTORE_PASSWORD_FILE" \
+    --ks-pass env:CIIS_KS_PASS --key-pass env:CIIS_KS_PASS \
     --out /tmp/ciis-staff.apk android/app/build/outputs/apk/release/app-release.apk
   "$BT/apksigner" verify /tmp/ciis-staff.apk
   install -m 644 /tmp/ciis-staff.apk "$DOWNLOADS_DIR/ciis-staff.apk"
