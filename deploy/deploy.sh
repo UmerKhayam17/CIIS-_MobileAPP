@@ -14,6 +14,10 @@ echo "== git pull ($BRANCH) =="
 git checkout -q "$BRANCH"
 git pull --ff-only origin "$BRANCH"
 git log -1 --format='%h %s'
+# The pull may have changed this script; bash would keep running the old copy. Restart once.
+if [ -z "${CIIS_DEPLOY_REEXEC:-}" ]; then
+  CIIS_DEPLOY_REEXEC=1 exec bash "$APP_DIR/deploy/deploy.sh" "$@"
+fi
 
 echo "== install =="
 npm ci --no-audit --no-fund --loglevel=error
