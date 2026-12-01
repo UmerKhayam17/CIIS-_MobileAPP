@@ -6,6 +6,7 @@ import { getOrCreateDeviceUuid } from "./device"
 import { loadStoredUser, shouldTrackLocation, getCachedUser, notifySessionEnded } from "./auth"
 import { loadMobileSessionId, getMobileSessionId, flushOfflineQueue, sendMobileEvent } from "./mobile"
 import { createOfflineEvent, enqueueOfflineEvent } from "./queue"
+import { getItem, removeItem, setItem } from "./storage"
 import { SessionEndedError, fetchGpsMe, postGpsDuty, postMobileGps, type GpsPingPayload } from "./gps-api"
 
 /** Report a GPS problem to the control room at most once a minute per message. */
@@ -34,6 +35,8 @@ export type TrackingStatus = {
   lastFixAt: number | null
   lifecycle: GpsLifecycle
   background: boolean
+  /** The employee switched location sharing off in Profile. */
+  sharingOff: boolean
 }
 
 let status: TrackingStatus = {
@@ -43,6 +46,32 @@ let status: TrackingStatus = {
   lastFixAt: null,
   lifecycle: "GPS_STOPPED",
   background: false,
+  sharingOff: false,
+}
+
+// The employee's own on/off choice, per user so a shared phone keeps each person's setting.
+function sharingOffKey(): string {
+  return `ciis_location_off_${getCachedUser()?.id ?? "anon"}`
+}
+
+export async function isLocationSharingOff(): Promise<boolean> {
+  return (await getItem(sharingOffKey())) === "1"
+}
+
+/** Employee turns location off: stop all tracking, go off duty, and tell the control room. */
+export async function turnLocationOff(): Promise<void> {
+  await setItem(sharingOffKey(), "1")
+  await stopTracking({ endDuty: true })
+  publish({ sharingOff: true })
+  void sendMobileEvent("GPS_TURNED_OFF_BY_EMPLOYEE")
+}
+
+/** Employee turns location back on: go on duty and start tracking again. */
+export async function turnLocationOn(): Promise<void> {
+  await removeItem(sharingOffKey())
+  publish({ sharingOff: false })
+  void sendMobileEvent("GPS_TURNED_ON_BY_EMPLOYEE")
+  await startTracking()
 }
 
 type Listener = (s: TrackingStatus) => void
@@ -246,7 +275,12 @@ export async function startTracking(): Promise<void> {
     publish({ running: false, eligible: false, error: null, lifecycle: "GPS_DISABLED" })
     return
   }
-  publish({ eligible: true, lifecycle: "GPS_PAUSED", error: null })
+  // Respect the employee's off switch on every start (app launch, login, Refresh GPS).
+  if (await isLocationSharingOff()) {
+    publish({ running: false, eligible: true, error: null, lifecycle: "GPS_STOPPED", sharingOff: true })
+    return
+  }
+  publish({ eligible: true, lifecycle: "GPS_PAUSED", error: null, sharingOff: false })
 
   const fg = await Location.requestForegroundPermissionsAsync()
   if (fg.status !== "granted") {

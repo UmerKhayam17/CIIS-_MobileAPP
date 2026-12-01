@@ -8,7 +8,14 @@ import { displayName, getCachedUser, isAdmin, shouldTrackLocation, clearAuth } f
 import { prettyRole } from "../lib/format"
 import { getOrCreateDeviceUuid } from "../lib/device"
 import { getMobileSessionId, loadMobileSessionId, flushOfflineQueue, reportMobileEvent, endMobileSession, logoutMobileSession } from "../lib/mobile"
-import { startTracking, stopTracking, useTrackingStatus } from "../lib/location"
+import {
+  isLocationSharingOff,
+  startTracking,
+  stopTracking,
+  turnLocationOff,
+  turnLocationOn,
+  useTrackingStatus,
+} from "../lib/location"
 import {
   consentCovers,
   fetchMonitorConsent,
@@ -36,15 +43,47 @@ export default function SettingsScreen({ onSignOut }: { onSignOut: () => void })
   const [deviceUuid, setDeviceUuid] = useState("")
   const [sessionId, setSessionId] = useState("")
   const [signingOut, setSigningOut] = useState(false)
+  const [sharingOff, setSharingOff] = useState(gps.sharingOff)
+  const [switching, setSwitching] = useState(false)
 
   useEffect(() => {
     void getOrCreateDeviceUuid().then(setDeviceUuid)
     void loadMobileSessionId().then(() => setSessionId(getMobileSessionId()))
+    void isLocationSharingOff().then(setSharingOff)
   }, [])
+
+  async function setSharing(on: boolean) {
+    if (switching) return
+    setSwitching(true)
+    try {
+      if (on) await turnLocationOn()
+      else await turnLocationOff()
+      setSharingOff(!on)
+    } finally {
+      setSwitching(false)
+    }
+  }
+
+  function onSharingChange(on: boolean) {
+    if (on) {
+      void setSharing(true)
+      return
+    }
+    Alert.alert(
+      "Turn off location?",
+      "CIIS will stop sharing your location and you will show as off duty in the control room. Turning it off is recorded.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Turn off", style: "destructive", onPress: () => void setSharing(false) },
+      ],
+    )
+  }
 
   const label =
     !shouldTrackLocation(user)
       ? { title: "Not required", detail: "This role does not share live GPS." }
+      : sharingOff
+        ? { title: "Off", detail: "You turned location sharing off. You show as off duty until you turn it on." }
       : gps.lifecycle === "GPS_PERMISSION_DENIED"
         ? { title: "Disabled", detail: "Location permission is required for field-duty tracking." }
         : gps.lifecycle === "GPS_OFFLINE"
@@ -114,6 +153,22 @@ export default function SettingsScreen({ onSignOut }: { onSignOut: () => void })
         </View>
         <Text style={s.muted}>{label.detail}</Text>
         {shouldTrackLocation(user) ? (
+          <View style={s.shareRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={s.toggleLabel}>Share my location</Text>
+              <Text style={s.toggleDetail}>Turn off to stop location sharing and go off duty.</Text>
+            </View>
+            {switching ? <ActivityIndicator color={colors.primary} /> : null}
+            <Switch
+              value={!sharingOff}
+              onValueChange={onSharingChange}
+              disabled={switching}
+              trackColor={{ false: "#cbd5e1", true: colors.primary }}
+              thumbColor={!sharingOff ? colors.gold : "#f8fafc"}
+            />
+          </View>
+        ) : null}
+        {shouldTrackLocation(user) && !sharingOff ? (
           <Pressable style={s.secondaryBtn} onPress={() => void startTracking()}>
             <Ionicons name="refresh" size={16} color={colors.primary} />
             <Text style={s.secondaryText}>Refresh GPS</Text>
@@ -497,6 +552,7 @@ const s = StyleSheet.create({
   infoLabel: { color: colors.muted, fontSize: 13 },
   infoValue: { color: colors.text, fontSize: 13, fontWeight: "600", flexShrink: 1 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 10, borderTopWidth: 1, borderTopColor: "#f0f3f8" },
+  shareRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 6 },
   toggleLabel: { fontWeight: "600", color: colors.text, fontSize: 14 },
   toggleDetail: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 2 },
   secondaryBtn: {
