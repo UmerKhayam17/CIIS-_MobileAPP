@@ -97,13 +97,29 @@ export async function postGpsHeartbeat(): Promise<void> {
   }
 }
 
+/** The server ended this phone's CIIS session (revoked, logged out elsewhere, device revoked). */
+export class SessionEndedError extends Error {}
+
 export async function postMobileGps(payload: GpsPingPayload): Promise<void> {
   const res = await fetchWithTimeout(`${API_BASE_URL}/api/mobile/gps/`, {
     method: "POST",
     headers: await getAuthHeaders(),
     body: JSON.stringify(payload),
   })
-  if (!res.ok) throw new Error(await readError(res, "Failed to send GPS ping"))
+  if (res.ok) return
+  if (res.status === 401 || res.status === 403) {
+    let data: { detail?: string; code?: string } = {}
+    try {
+      data = await res.json()
+    } catch {
+      /* not JSON */
+    }
+    if (data.code === "SESSION_REVOKED" || data.code === "DEVICE_REVOKED") {
+      throw new SessionEndedError(data.detail || "Your CIIS session has ended. Please sign in again.")
+    }
+    throw new Error(data.detail || "Failed to send GPS ping")
+  }
+  throw new Error(await readError(res, "Failed to send GPS ping"))
 }
 
 export async function fetchGpsHistory(userId: number, hours = 24): Promise<GpsHistoryPoint[]> {

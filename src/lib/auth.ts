@@ -68,6 +68,21 @@ export async function clearAuth(): Promise<void> {
   await clearCallQueue()
 }
 
+/** Fired when the server says this phone's session is over, so the app can return to login. */
+type SessionEndedListener = (reason: string) => void
+const sessionEndedListeners = new Set<SessionEndedListener>()
+
+export function onSessionEnded(listener: SessionEndedListener): () => void {
+  sessionEndedListeners.add(listener)
+  return () => {
+    sessionEndedListeners.delete(listener)
+  }
+}
+
+export function notifySessionEnded(reason: string): void {
+  sessionEndedListeners.forEach((l) => l(reason))
+}
+
 export function displayName(user: AuthUser | null): string {
   if (!user) return ""
   return user.full_name?.trim() || user.username

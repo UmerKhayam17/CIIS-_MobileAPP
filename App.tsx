@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react"
-import { View, Image, ActivityIndicator, AppState, Platform, type AppStateStatus } from "react-native"
+import { View, Image, ActivityIndicator, Alert, AppState, Platform, type AppStateStatus } from "react-native"
 import { StatusBar } from "expo-status-bar"
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context"
 import { NavigationContainer } from "@react-navigation/native"
@@ -7,7 +7,16 @@ import { createBottomTabNavigator } from "@react-navigation/bottom-tabs"
 import { Ionicons } from "@expo/vector-icons"
 import { brand, colors } from "./src/theme"
 import { HeaderBrand } from "./src/ui"
-import { isAuthenticated, loadStoredUser, canViewAllStaff, isAdmin, shouldTrackLocation, getCachedUser } from "./src/lib/auth"
+import {
+  isAuthenticated,
+  loadStoredUser,
+  canViewAllStaff,
+  isAdmin,
+  shouldTrackLocation,
+  getCachedUser,
+  clearAuth,
+  onSessionEnded,
+} from "./src/lib/auth"
 import { flushOfflineQueue, sendHeartbeat, sendMobileEvent, transitionMobileSession } from "./src/lib/mobile"
 import { syncPermittedCallLogs } from "./src/lib/call-sync"
 import { syncAppUsage } from "./src/lib/app-usage-sync"
@@ -147,6 +156,25 @@ export default function App() {
     })
     return () => sub.remove()
   }, [])
+
+  // The server ended this phone's session (revoked, or signed in on another phone): every
+  // upload would fail from now on, so return to the login screen instead of failing silently.
+  const endingSession = useRef(false)
+  useEffect(
+    () =>
+      onSessionEnded((reason) => {
+        if (endingSession.current) return
+        endingSession.current = true
+        void (async () => {
+          await clearAuth()
+          setNeedsOnboarding(false)
+          setAuthed(false)
+          endingSession.current = false
+          Alert.alert("Please sign in again", reason)
+        })()
+      }),
+    [],
+  )
 
   useEffect(() => {
     void (async () => {

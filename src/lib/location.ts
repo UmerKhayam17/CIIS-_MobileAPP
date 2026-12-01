@@ -3,10 +3,19 @@ import * as Location from "expo-location"
 import * as TaskManager from "expo-task-manager"
 import { isNetworkError } from "./api"
 import { getOrCreateDeviceUuid } from "./device"
-import { loadStoredUser, shouldTrackLocation, getCachedUser } from "./auth"
+import { loadStoredUser, shouldTrackLocation, getCachedUser, notifySessionEnded } from "./auth"
 import { loadMobileSessionId, getMobileSessionId, flushOfflineQueue, sendMobileEvent } from "./mobile"
 import { createOfflineEvent, enqueueOfflineEvent } from "./queue"
-import { fetchGpsMe, postGpsDuty, postMobileGps, type GpsPingPayload } from "./gps-api"
+import { SessionEndedError, fetchGpsMe, postGpsDuty, postMobileGps, type GpsPingPayload } from "./gps-api"
+
+/** Report a GPS problem to the control room at most once a minute per message. */
+const reportedAt = new Map<string, number>()
+function reportGpsProblem(message: string) {
+  const now = Date.now()
+  if (now - (reportedAt.get(message) ?? 0) < 60000) return
+  reportedAt.set(message, now)
+  void sendMobileEvent(message.slice(0, 200))
+}
 
 export const LOCATION_TASK = "ciis-background-location"
 
@@ -125,6 +134,13 @@ export async function sendPing(loc: Location.LocationObject): Promise<void> {
     publish({ error: null, lastFixAt: Date.now(), running: true, eligible: true, lifecycle: "GPS_ACTIVE" })
     void flushOfflineQueue()
   } catch (err) {
+    if (err instanceof SessionEndedError) {
+      // Retrying with a dead session fails forever; stop and send the employee back to login.
+      await stopTracking()
+      publish({ error: err.message })
+      notifySessionEnded(err.message)
+      return
+    }
     if (isNetworkError(err)) {
       await enqueueOfflineEvent(
         createOfflineEvent(
@@ -145,8 +161,42 @@ export async function sendPing(loc: Location.LocationObject): Promise<void> {
       })
       return
     }
-    publish({ error: err instanceof Error ? err.message : "GPS ping failed" })
+    const message = err instanceof Error ? err.message : "GPS ping failed"
+    reportGpsProblem(`GPS_UPLOAD_FAILED: ${message}`)
+    publish({ error: message })
   }
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
+  return Promise.race([p, new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))])
+}
+
+/**
+ * Satellite GPS can take minutes (or never lock) indoors. Send a position right away from the
+ * phone's last fix or from Wi-Fi/mobile network, so the employee shows on the map at once; the
+ * high-accuracy watch then refines it. If nothing arrives, tell the control room why.
+ */
+async function sendQuickFix(): Promise<void> {
+  const last = await Location.getLastKnownPositionAsync({ maxAge: 120000, requiredAccuracy: 500 }).catch(() => null)
+  if (last) await sendPing(last)
+  const current = await withTimeout(
+    Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null),
+    30000,
+  )
+  if (current) await sendPing(current)
+  if (status.lastFixAt) return
+  // Still nothing after 30 s: report the phone's location settings so the cause is visible.
+  const services = await Location.hasServicesEnabledAsync().catch(() => null)
+  const provider = await Location.getProviderStatusAsync().catch(() => null)
+  const bg = await Location.getBackgroundPermissionsAsync().catch(() => null)
+  reportGpsProblem(
+    `GPS_NO_FIX: services=${services} gps=${provider?.gpsAvailable} network=${provider?.networkAvailable} background=${bg?.status}`,
+  )
+  publish({
+    error: services === false
+      ? "Location is turned off on this phone. Turn on Location in quick settings."
+      : "Waiting for a location fix. Go near a window or outdoors, and keep Location on.",
+  })
 }
 
 // Background task — must be defined at module top level, not inside a function.
@@ -210,6 +260,16 @@ export async function startTracking(): Promise<void> {
     return
   }
 
+  // Permission alone is not enough: the phone's Location switch must be on too. Android shows
+  // its own "Turn on location?" dialog for this.
+  if (!(await Location.hasServicesEnabledAsync().catch(() => true))) {
+    await Location.enableNetworkProviderAsync().catch(() => {})
+    if (!(await Location.hasServicesEnabledAsync().catch(() => true))) {
+      reportGpsProblem("GPS_SERVICES_OFF")
+      publish({ error: "Location is turned off on this phone. Turn on Location in quick settings." })
+    }
+  }
+
   // Try duty start; if offline, keep going and let it sync later (don't lose points).
   try {
     const me = await fetchGpsMe()
@@ -233,9 +293,10 @@ export async function startTracking(): Promise<void> {
   if (bg.status === "granted") background = await startBackgroundUpdates()
   if (!background) await startForegroundWatch()
 
-  void sendMobileEvent("GPS_STARTED")
+  void sendMobileEvent(`GPS_STARTED${background ? "" : " (foreground only)"}`)
   publish({ running: true, eligible: true, lifecycle: "GPS_ACTIVE", background })
   void flushOfflineQueue()
+  void sendQuickFix()
 }
 
 export async function stopTracking(opts?: { endDuty?: boolean }): Promise<void> {
