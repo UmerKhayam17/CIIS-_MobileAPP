@@ -11,3 +11,6 @@ export const API_BASE_URL = (
 ).replace(/\/+$/, "")
 
 export const APP_VERSION = "0.1.0"
+
+/** Our self-hosted update server: auto-updates at /updates, APK + version.json at /downloads. */
+export const UPDATE_ORIGIN = "https://pakistancustomsapp.clickmasters.pk"

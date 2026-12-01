@@ -39,7 +39,11 @@ if [ "$BUILD_APK" = 1 ]; then
   "$BT/apksigner" verify /tmp/ciis-staff.apk
   install -m 644 /tmp/ciis-staff.apk "$DOWNLOADS_DIR/ciis-staff.apk"
   rm -f /tmp/ciis-staff.apk
-  echo "APK: $PUBLIC_URL/downloads/ciis-staff.apk"
+  # Installed apps read this on open and offer the download when this version is newer than theirs.
+  printf '{"version":"%s","url":"%s/downloads/ciis-staff.apk","built_at":"%s"}\n' \
+    "$RUNTIME" "$PUBLIC_URL" "$(date -u +%FT%TZ)" > "$DOWNLOADS_DIR/version.json"
+  chmod 644 "$DOWNLOADS_DIR/version.json"
+  echo "APK: $PUBLIC_URL/downloads/ciis-staff.apk (version $RUNTIME)"
 fi
 
 echo "== publish website =="

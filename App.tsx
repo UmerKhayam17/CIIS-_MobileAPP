@@ -13,6 +13,7 @@ import { syncPermittedCallLogs } from "./src/lib/call-sync"
 import { syncAppUsage } from "./src/lib/app-usage-sync"
 import { syncCallRecordings } from "./src/lib/call-recording-sync"
 import { startTracking } from "./src/lib/location"
+import { checkForAppUpdate } from "./src/lib/app-update"
 import LoginScreen from "./src/screens/LoginScreen"
 import OnboardingScreen from "./src/screens/OnboardingScreen"
 import { onboardingComplete } from "./src/lib/onboarding"
@@ -137,6 +138,15 @@ export default function App() {
   const [authed, setAuthed] = useState<boolean | null>(null)
   const [needsOnboarding, setNeedsOnboarding] = useState(false)
   const heartbeat = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  // Offer updates on every open, signed in or not, so outdated phones get the fix first.
+  useEffect(() => {
+    void checkForAppUpdate(true)
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") void checkForAppUpdate()
+    })
+    return () => sub.remove()
+  }, [])
 
   useEffect(() => {
     void (async () => {
