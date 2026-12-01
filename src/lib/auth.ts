@@ -73,17 +73,9 @@ export function displayName(user: AuthUser | null): string {
   return user.full_name?.trim() || user.username
 }
 
-/** Desk / IT / HR accounts use the app as a dashboard — do not track their GPS. */
-const DESK_ROLES = new Set([
-  "ADMIN",
-  "IT_SUPERADMIN",
-  "LOCATION_ADMIN",
-  "IT_ADMIN",
-  "HR",
-  "AUDITOR",
-  "PRAL",
-  "RECEPTIONIST",
-])
+/** Admin / IT accounts use the app as a dashboard — do not track their GPS. Every other role
+ *  shares location. Keep in sync with DESK_ROLES in the backend's logs/enforcement.py. */
+const DESK_ROLES = new Set(["ADMIN", "IT_SUPERADMIN", "IT_ADMIN"])
 
 const STAFF_OVERVIEW_ROLES = new Set([
   "ADMIN",
