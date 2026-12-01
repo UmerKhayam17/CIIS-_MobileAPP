@@ -4,7 +4,7 @@ import { Ionicons } from "@expo/vector-icons"
 import { brand, colors, radius, shadow } from "../theme"
 import { Avatar } from "../ui"
 import { APP_VERSION } from "../config"
-import { displayName, getCachedUser, isAdmin, shouldTrackLocation, clearAuth } from "../lib/auth"
+import { displayName, getCachedUser, shouldTrackLocation, clearAuth } from "../lib/auth"
 import { prettyRole } from "../lib/format"
 import { getOrCreateDeviceUuid } from "../lib/device"
 import { getMobileSessionId, loadMobileSessionId, flushOfflineQueue, reportMobileEvent, endMobileSession, logoutMobileSession } from "../lib/mobile"
@@ -134,14 +134,6 @@ export default function SettingsScreen({ onSignOut }: { onSignOut: () => void })
       <Section title="Device" icon="phone-portrait">
         <InfoRow label="Device ID" value={deviceUuid || "—"} />
         <InfoRow label="Session" value={sessionId || "—"} />
-      </Section>
-
-      <Section title="Call history" icon="call">
-        <Text style={s.muted}>
-          {isAdmin(user)
-            ? "Managed on the Calls tab. CIIS does not record call audio. iPhone cellular history cannot be read."
-            : "Set during first-time setup on this phone. CIIS does not record call audio. iPhone cellular history cannot be read."}
-        </Text>
       </Section>
 
       <MonitoringSection />
